@@ -7,3 +7,5 @@ Source/UnitTests/ExecutionEngineTests/BackgroundCacheTest.cs
 Test/commandline/BackgroundCache.bpl
 Test/test21/shared-boolean-literals.bpl
 Source/UnitTests/ExecutionEngineTests/CheckerReleaseTest.cs
+Source/UnitTests/ExecutionEngineTests/ResourceCountTest.cs
+Test/commandline/ResourceCounts.bpl

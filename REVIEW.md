@@ -661,3 +661,31 @@ memory measure only: it adds no option and changes no output.
 
 Sending `(reset)` from the release, keeping the program in the checker, releasing checkers of
 other programs, dropping the deferral, or dropping a deferred release each fails a test.
+
+## Implementation resource totals
+
+https://github.com/erniecohen/dafny/issues/659 reports an overflow when a
+procedure's assertion batches together exceed `int.MaxValue` resource units.
+Task aggregation threw from checked `Enumerable.Sum<int>`; the sequential
+worker silently wrapped its `int` accumulator. Both implementation totals now
+use `long`. Per-split `VerificationRunResult.ResourceCount` and solver resource
+limits keep their existing types and meanings. This changes no verification
+condition, assumption, solver command or outcome.
+
+Consumer review: task aggregation uses `ImplementationRunResult.TotalResourceCount`;
+the sequential worker passes its long total through
+`VerificationConditionGenerator`/`ConditionGeneration` to `ImplementationRunResult`.
+Its trace interpolation and `XmlSink.WriteEndMethod(long?)` retain the decimal
+format and XML attributes. Split trace/XML output, solver parsing, smoke-test
+statistics and the per-split resource comparisons in tests retain `int` values.
+No narrowing conversion remains in the implementation-total chain.
+
+`ResourceCountTest` sums 540 batches and maximal individual counts, checks an
+empty sum, and runs both actual pipelines with small and large synthetic solver
+statistics. It checks the text total, XML method total and unchanged individual
+batch counts. Those synthetic runs test reporting, not solver correctness.
+`Test/commandline/ResourceCounts.bpl` separately checks a valid assertion, an
+invalid assertion and a live `assert false` with a real solver in both modes.
+Changing the task sum back to `int`, narrowing the sequential accumulator or
+truncating output must fail the corresponding tests. External clients must
+adapt to the widened public types before adopting the released packages.

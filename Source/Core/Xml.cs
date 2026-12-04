@@ -86,7 +86,7 @@ namespace Microsoft.Boogie
       Cce.EndExpose();
     }
 
-    public void WriteEndMethod(string outcome, DateTime endTime, TimeSpan elapsed, int? resourceCount)
+    public void WriteEndMethod(string outcome, DateTime endTime, TimeSpan elapsed, long? resourceCount)
     {
       Contract.Requires(outcome != null);
       Contract.Requires(IsOpen);
