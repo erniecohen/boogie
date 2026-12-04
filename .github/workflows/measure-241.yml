@@ -17,7 +17,7 @@ on:
 jobs:
   measure:
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 300
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     defaults:
       run:
         shell: bash --noprofile --norc -o pipefail {0}
@@ -40,25 +40,32 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - uses: actions/checkout@v4
+        timeout-minutes: 300
         with: { path: new, fetch-depth: 0 }
       - uses: actions/checkout@v4
+        timeout-minutes: 300
         with: { path: base, ref: a65966416c15b8b2e865a02199ea9021d38f8032 }
       - name: Runner-local .NET install directory
+        timeout-minutes: 300
         # setup-dotnet's default, the user's ~/.dotnet, is shared by every runner on the host.
         run: echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/boogie-dotnet" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@v4
+        timeout-minutes: 300
         with: { dotnet-version: '8.0.x' }
       - name: Tools
+        timeout-minutes: 300
         run: |
           sudo apt-get install -y -qq time
           curl -sSL -o z3.zip https://github.com/Z3Prover/z3/releases/download/z3-4.12.1/z3-4.12.1-x64-glibc-2.35.zip
           unzip -q z3.zip && cp z3-4.12.1-x64-glibc-2.35/bin/z3 ./z3 && ./z3 --version
           nproc; free -g
       - name: Build Boogie, base and new
+        timeout-minutes: 300
         run: |
           dotnet build base/Source/BoogieDriver -c Release -v q
           dotnet build new/Source/BoogieDriver -c Release -v q
       - name: Dafny 4.11.0 with each Boogie, and Std
+        timeout-minutes: 300
         run: |
           curl -sSL -o dafny.nupkg https://api.nuget.org/v3-flatcontainer/dafny/4.11.0/dafny.4.11.0.nupkg
           mkdir pkg && cd pkg && unzip -q ../dafny.nupkg && cd ..
@@ -68,6 +75,7 @@ jobs:
           done
           mkdir std && cd std && unzip -q ../pkg/tools/net8.0/any/DafnyStandardLibraries.doo && cp program ../std.dfy
       - name: Restarted contexts
+        timeout-minutes: 300
         run: |
           for s in "" "--boogie /scheduleByImplementation"; do
             echo "/cacheBackground $s" | tee -a restarts.md
@@ -75,6 +83,7 @@ jobs:
             grep "Background cache\|Dafny program verifier finished" trace.txt | tee -a restarts.md
           done
       - name: Run variants
+        timeout-minutes: 300
         run: |
           cores=$(nproc)
           common="verify std.dfy --cores $cores --solver-path ./z3 --standard-libraries false --enforce-determinism --reads-clauses-on-methods --track-print-effects --unicode-char true --allow-warnings --verification-time-limit 60"
@@ -108,6 +117,7 @@ jobs:
             echo "GC $gc"; cat ru-gc$gc.md
           done
       - name: Allocation, GC pauses and allocation sites
+        timeout-minutes: 300
         run: |
           cores=$(nproc)
           common="verify std.dfy --cores $cores --solver-path ./z3 --standard-libraries false --enforce-determinism --reads-clauses-on-methods --track-print-effects --unicode-char true --allow-warnings --boogie /proverOpt:SOLVER=noop --boogie /cacheUsedTypes --boogie /lockFreeExpansion"
@@ -122,6 +132,7 @@ jobs:
             head -40 alloc-$v-gc$gc.md
           done; done
       - name: Summary
+        timeout-minutes: 300
         if: always()
         run: |
           python3 new/.github/measure/summary.py runs.txt > summary.md || true
@@ -130,6 +141,7 @@ jobs:
             for f in ru-gc*.md; do echo; echo "## Resource counts per check, $f"; cat $f; done
             for f in alloc-*.md; do echo; echo "## $f"; head -60 $f; done; } >> $GITHUB_STEP_SUMMARY || true
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 300
         if: always()
         with:
           name: measure-241

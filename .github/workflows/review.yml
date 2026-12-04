@@ -40,7 +40,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     name: Version
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 10
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -60,7 +60,9 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - uses: actions/checkout@v4
+        timeout-minutes: 10
       - name: Version
+        timeout-minutes: 10
         id: version
         run: sh .github/review/version.sh | tee -a "$GITHUB_OUTPUT"
 
@@ -68,7 +70,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     name: Boogie CI (${{ matrix.configuration }}, ${{ matrix.lit_param }})
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 120
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     strategy:
       fail-fast: false
       matrix:
@@ -90,17 +92,21 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - name: Runner-local .NET install directory
+        timeout-minutes: 120
         # setup-dotnet's default, the user's ~/.dotnet, is shared by every runner on the host.
         run: echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/boogie-dotnet" >> "$GITHUB_ENV"
       - name: Setup dotnet
+        timeout-minutes: 120
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - name: Checkout Boogie
+        timeout-minutes: 120
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install tools, build Boogie, test Boogie
+        timeout-minutes: 120
         run: |
           # Download a Z3 release
           case "$(command -v dotnet)" in "$RUNNER_TOOL_CACHE"/boogie-dotnet/*) ;; *) echo "::error::dotnet is $(command -v dotnet)"; exit 1 ;; esac
@@ -135,11 +141,13 @@ jobs:
           nice -n 10 dotnet pack -m:2 --no-build -c ${{ matrix.configuration }} ${SOLUTION}
           # Run unit tests
           nice -n 10 dotnet test -m:2 --blame-hang-timeout 300s --no-build -c ${{ matrix.configuration }} ${SOLUTION}
-          # Run lit test suite.  Each Boogie process gets 300 s, lit's own limit per test, in
+          # Run lit test suite.  Each Boogie process gets 600 s, lit's own limit per test, in
           # place of lit.site.cfg's 110 s: v3.5.5's civl/large-samples/GC.bpl (2,772 queries,
           # none under the arguments encoding) takes longer than 110 s in batch mode on these
           # runners, where the process limit then aborts it (upstream's master has reworked it).
-          nice -n 10 lit -j 2 --param ${{ matrix.lit_param }} --param boogie_params=-processTimeLimit:300 -v --timeout=300 -D configuration=${{ matrix.configuration }} Test
+          # It takes about 2 minutes on an idle runner host and 3.5 to over 5 under daytime load,
+          # so 300 s failed about half of daytime runs.  The limit is a safety cap, not a measure.
+          nice -n 10 lit -j 2 --param ${{ matrix.lit_param }} --param boogie_params=-processTimeLimit:600 -v --timeout=600 -D configuration=${{ matrix.configuration }} Test
 
   # Off on these runners: this macOS's dyld rejects the module libraries Lean v4.11.0 builds
   # ("__DATA_CONST segment missing SG_READ_ONLY flag").  This line does not change LeanAuto.
@@ -147,7 +155,7 @@ jobs:
     if: ${{ false }}
     name: LeanAuto CI
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 90
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     steps:
       - uses: erniecohen/dafny/.github/actions/self-hosted-job@940b3d7a1ae18b2013d1e3743010df2ec22a04ec
         with:
@@ -164,42 +172,51 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - name: Runner-local .NET install directory
+        timeout-minutes: 90
         # setup-dotnet's default, the user's ~/.dotnet, is shared by every runner on the host.
         run: echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/boogie-dotnet" >> "$GITHUB_ENV"
       - name: Setup dotnet
+        timeout-minutes: 90
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - name: Setup Z3
+        timeout-minutes: 90
         uses: cda-tum/setup-z3@v1
         with:
           version: 4.12.5
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Checkout Boogie
+        timeout-minutes: 90
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install tools, build Boogie
+        timeout-minutes: 90
         run: |
           dotnet tool restore
           nice -n 10 dotnet build -m:2 -warnaserror Source/Boogie.sln
       - name: Job-local elan
+        timeout-minutes: 90
         # A self-hosted runner shares its user's home; keep elan and every Lean toolchain
         # it installs inside this job's temporary directory.
         run: |
           echo "ELAN_HOME=$RUNNER_TEMP/elan" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/elan/bin" >> "$GITHUB_PATH"
       - name: Setup Lean
+        timeout-minutes: 90
         uses: Julian/setup-lean@v1
         with:
           # Lean version will be chosen based on Test/lean-auto/lean-toolchain
           default-toolchain-file: Test/lean-auto/lean-toolchain
       - name: Lean must come from the job-local elan
+        timeout-minutes: 90
         run: |
           echo "$RUNNER_TEMP/elan/bin" >> "$GITHUB_PATH"
           case "$(command -v lake)" in "$RUNNER_TEMP"/elan/*) ;; *) echo "::error::lake is $(command -v lake)"; exit 1 ;; esac
       - name: Test Lean generator on textbook examples
+        timeout-minutes: 90
         working-directory: Test/lean-auto
         run: |
           lake build
@@ -210,7 +227,7 @@ jobs:
     name: Packages
     needs: version
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 30
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     steps:
       - uses: erniecohen/dafny/.github/actions/self-hosted-job@940b3d7a1ae18b2013d1e3743010df2ec22a04ec
         with:
@@ -227,19 +244,24 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - uses: actions/checkout@v4
+        timeout-minutes: 30
       - name: Runner-local .NET install directory
+        timeout-minutes: 30
         # setup-dotnet's default, the user's ~/.dotnet, is shared by every runner on the host.
         run: echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/boogie-dotnet" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@v4
+        timeout-minutes: 30
         with:
           dotnet-version: '8.0.x'
       - name: Build and pack, as upstream's release does, at this line's version
+        timeout-minutes: 30
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           nice -n 10 dotnet build -m:2 -warnaserror -c Release -p:Version="$VERSION" ${SOLUTION}
           nice -n 10 dotnet pack -m:2 --no-build -c Release -p:Version="$VERSION" -o packages ${SOLUTION}
       - name: Check the packages and sum them
+        timeout-minutes: 30
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -255,6 +277,7 @@ jobs:
           test "$(ls *.nupkg | wc -l)" -eq 14
           shasum -a 256 *.nupkg | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 30
         with:
           name: packages
           path: |
@@ -267,7 +290,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     name: Idle handshake (Z3 5.1.0)
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 15
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     steps:
       - uses: erniecohen/dafny/.github/actions/self-hosted-job@940b3d7a1ae18b2013d1e3743010df2ec22a04ec
         with:
@@ -284,25 +307,32 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - uses: actions/checkout@v4
+        timeout-minutes: 15
       - name: Runner-local .NET install directory
+        timeout-minutes: 15
         # setup-dotnet's default, the user's ~/.dotnet, is shared by every runner on the host.
         run: echo "DOTNET_INSTALL_DIR=$RUNNER_TOOL_CACHE/boogie-dotnet" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@v4
+        timeout-minutes: 15
         with:
           dotnet-version: '8.0.x'
       - name: Fetch checksum-pinned Z3 5.1.0
+        timeout-minutes: 15
         run: |
           curl -fsSL https://github.com/Z3Prover/z3/releases/download/z3-5.1.0/z3-5.1.0-arm64-osx-13.3.zip -o "$RUNNER_TEMP/z3.zip"
           echo "81d29e934fd863079a74af35eecaeaef8047e0e12414d33ca322b358d68383db  $RUNNER_TEMP/z3.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/z3.zip" -d "$RUNNER_TEMP/z3"
       - name: Build and run controlled handshake tests
+        timeout-minutes: 15
         run: |
           nice -n 10 dotnet build -m:2 -warnaserror -c Release Source/BoogieDriver/BoogieDriver.csproj
           nice -n 10 dotnet test -m:2 -warnaserror -c Release Source/UnitTests/ExecutionEngineTests/ExecutionEngineTests.csproj --filter FullyQualifiedName~IdleHandshakeTest --logger 'trx;LogFileName=idle-handshake.trx' --results-directory idle-handshake
       - name: Compare verdicts, RU and command bytes
+        timeout-minutes: 15
         run: |
           nice -n 10 python3 .github/review/idle-handshake.py Source/BoogieDriver/bin/Release/net8.0/BoogieDriver.dll "$RUNNER_TEMP/z3/z3-5.1.0-arm64-osx-13.3/bin/z3" idle-handshake/comparison
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 15
         if: always()
         with:
           name: idle-handshake
@@ -314,7 +344,7 @@ jobs:
     needs: [version, test, packages]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref_type == 'tag') }}
     runs-on: [self-hosted, macOS, ARM64, fork-ci]
-    timeout-minutes: 15
+    timeout-minutes: 1440 # Includes waiting for the shared admission slot.
     permissions:
       contents: write
     steps:
@@ -333,15 +363,19 @@ jobs:
           night-reserve-mb: ${{ vars.SELF_HOSTED_JOB_NIGHT_RESERVE_MB }}
           night-hours: ${{ vars.SELF_HOSTED_JOB_NIGHT_HOURS }}
       - name: The tag must name this tree's version
+        timeout-minutes: 15
         run: |
           echo "tag ${{ github.ref_name }}, expected ${{ needs.version.outputs.tag }}"
           test "${{ github.ref_name }}" = "${{ needs.version.outputs.tag }}"
       - uses: actions/checkout@v4
+        timeout-minutes: 15
       - uses: actions/download-artifact@v4
+        timeout-minutes: 15
         with:
           name: packages
           path: packages
       - name: Create the release
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
