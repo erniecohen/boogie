@@ -72,7 +72,7 @@ namespace VC
 
     public TimeSpan TotalProverElapsedTime { get; set; }
     public int CumulativeAssertionCount; // for statistics
-    public int ResourceCount;
+    public long ResourceCount;
     
     private bool _disposed;
 

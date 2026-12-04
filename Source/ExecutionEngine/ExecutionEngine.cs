@@ -257,7 +257,7 @@ namespace Microsoft.Boogie
           Start = implementationRuns.Min(run => run.Start),
           End = implementationRuns.Max(run => run.End),
           Elapsed = TimeSpan.FromTicks(results.Sum(result => result.RunTime.Ticks)),
-          ResourceCount = results.Sum(result => result.ResourceCount),
+          ResourceCount = ImplementationRunResult.TotalResourceCount(results),
           VcOutcome = vcOutcome,
           Errors = results.SelectMany(result => result.CounterExamples).ToList(),
           RunResults = results
