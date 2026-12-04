@@ -33,7 +33,7 @@ namespace VC
     private int total;
     private int splitNumber;
 
-    private int totalResourceCount;
+    private long totalResourceCount;
 
     public SplitAndVerifyWorker(
       Program program,
@@ -85,7 +85,7 @@ namespace VC
       return vcOutcome;
     }
 
-    public int ResourceCount => totalResourceCount;
+    public long ResourceCount => totalResourceCount;
 
     /// <summary>
     /// The cumulative time spent processing SMT queries.  When running with

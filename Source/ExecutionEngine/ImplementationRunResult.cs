@@ -27,7 +27,19 @@ public sealed class ImplementationRunResult
   /// </summary>
   public TimeSpan Elapsed { get; set; }
 
-  public int ResourceCount { get; set; }
+  /// <summary>
+  /// The sum of the resource counts of the implementation's splits.  It is a <c>long</c>:
+  /// each split reports an <c>int</c>, and an implementation with many splits can pass
+  /// <c>int.MaxValue</c>.
+  /// </summary>
+  public long ResourceCount { get; set; }
+
+  /// <summary>
+  /// The sum of the resource counts of <paramref name="results"/>, accumulated in a <c>long</c>.
+  /// </summary>
+  public static long TotalResourceCount(IEnumerable<VerificationRunResult> results) {
+    return results.Sum(result => (long)result.ResourceCount);
+  }
 
   public int ProofObligationCount => ProofObligationCountAfter - ProofObligationCountBefore;
 

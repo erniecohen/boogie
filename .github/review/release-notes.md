@@ -126,3 +126,10 @@ resource counts can differ from a run without it.  See `REVIEW.md`.
   program and its variables can be collected.  The solver is sent nothing, and gets the same commands with or without
   a release.  No option is added and no output changes.  See `REVIEW.md` and
   https://github.com/erniecohen/dafny/issues/241 .
+
+Implementation resource totals now use 64-bit integers. Summing many assertion
+batches no longer throws under `/verifyAsTasks` or wraps in the sequential
+pipeline. Text and XML field formats are unchanged; individual batch counts
+remain 32-bit integers. Clients storing `ImplementationRunResult.ResourceCount`
+or `ConditionGeneration.ResourceCount` in 32-bit integers must widen those
+storage locations. See https://github.com/erniecohen/dafny/issues/659.
