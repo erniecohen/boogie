@@ -69,13 +69,15 @@ public class ResourceCountTest
   [TestCase(true, 6_442_450_941L)]
   [TestCase(false, 6_442_450_941L, true)]
   [TestCase(true, 6_442_450_941L, true)]
-  public async Task BothPipelinesReportTheFullTotal(bool tasks, long perSplit, bool batchMode = false)
+  [TestCase(false, 6_442_450_941L, false, true)]
+  public async Task BothPipelinesReportTheFullTotal(bool tasks, long perSplit, bool batchMode = false, bool smoke = false)
   {
     var directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     Directory.CreateDirectory(directory);
     var xmlFile = Path.Combine(directory, "results.xml");
     var options = CommandLineOptions.FromArguments(TextWriter.Null, "/trace", "/errorTrace:0");
     options.VerifyAsTasks = tasks;
+    options.SoundnessSmokeTest = smoke;
     options.ProverOptions.Add($"BATCH_MODE={batchMode}");
     options.VcsCores = 1;
     options.VcsSplitOnEveryAssert = true;
@@ -104,6 +106,9 @@ procedure P(x: int) {
       Assert.AreEqual(expected.ToString(), method.Element("conclusion")!.Attribute("resourceCount")!.Value);
       StringAssert.Contains($"solver resource count: {expected},", output.ToString());
       StringAssert.Contains("1 verified, 0 errors", output.ToString());
+      if (smoke) {
+        StringAssert.Contains($"resource count: {perSplit}] OOPS", output.ToString());
+      }
     }
     finally
     {
