@@ -33,7 +33,7 @@ namespace Microsoft.Boogie.SMTLib
 
     private ScopedNamer commonNamer;
     private ScopedNamer finalNamer;
-    private int resourceCount;
+    private long resourceCount;
 
     [NotDelayed]
     public SMTLibInteractiveTheoremProver(SMTLibOptions libOptions, SMTLibSolverOptions options, VCExpressionGenerator gen,
@@ -784,7 +784,7 @@ namespace Microsoft.Boogie.SMTLib
       finalNamer = currentNamer;
     }
 
-    public override int GetRCount()
+    public override long GetRCount()
     {
       if (options.Solver != SolverKind.Z3) {
         // Only Z3 currently supports retrieving this value. CVC5

@@ -292,7 +292,7 @@ public abstract class ProverInterface
   {
   }
   
-  public virtual int GetRCount()
+  public virtual long GetRCount()
   {
     throw new NotImplementedException();
   }

@@ -279,7 +279,7 @@ public class SmokeTester
     Contract.Assert(checker != null);
 
     SolverOutcome outcome = SolverOutcome.Undetermined;
-    var resourceCount = 0;
+    long resourceCount = 0;
     try
     {
       VCExpr vc;

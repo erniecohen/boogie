@@ -12,14 +12,13 @@ using VC;
 namespace ExecutionEngineTests;
 
 /// <summary>
-/// An implementation's resource count is the sum of its splits' counts.  Each split reports an
-/// <c>int</c>, but an implementation with hundreds of splits can pass <c>int.MaxValue</c>; the sum
-/// is a <c>long</c>, and summing must neither throw nor wrap.
+/// An implementation's resource count is the sum of its splits' counts.  Individual splits and their totals use <c>long</c>; neither parsing nor
+/// aggregation may narrow counts above <c>int.MaxValue</c>.
 /// </summary>
 [TestFixture]
 public class ResourceCountTest
 {
-  private static VerificationRunResult Split(int vcNum, int resourceCount) =>
+  private static VerificationRunResult Split(int vcNum, long resourceCount) =>
     new(vcNum, 0, DateTime.UtcNow, SolverOutcome.Valid, TimeSpan.Zero, 0, new List<Counterexample>(),
       new List<AssertCmd>(), Enumerable.Empty<TrackedNodeComponent>(), resourceCount, null, new List<Declaration>());
 
@@ -47,8 +46,8 @@ public class ResourceCountTest
   // The fake transport changes only the reported statistic, never the input program.
   private sealed class ResourceSolver : UnsatSolver
   {
-    private readonly int count;
-    public ResourceSolver(int count) { this.count = count; }
+    private readonly long count;
+    public ResourceSolver(long count) { this.count = count; }
     public override void Send(string command)
     {
       if (command == "(get-info :rlimit)")
@@ -66,13 +65,18 @@ public class ResourceCountTest
   [TestCase(true, 123)]
   [TestCase(false, int.MaxValue)]
   [TestCase(true, int.MaxValue)]
-  public async Task BothPipelinesReportTheFullTotal(bool tasks, int perSplit)
+  [TestCase(false, 6_442_450_941L)]
+  [TestCase(true, 6_442_450_941L)]
+  [TestCase(false, 6_442_450_941L, true)]
+  [TestCase(true, 6_442_450_941L, true)]
+  public async Task BothPipelinesReportTheFullTotal(bool tasks, long perSplit, bool batchMode = false)
   {
     var directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     Directory.CreateDirectory(directory);
     var xmlFile = Path.Combine(directory, "results.xml");
     var options = CommandLineOptions.FromArguments(TextWriter.Null, "/trace", "/errorTrace:0");
     options.VerifyAsTasks = tasks;
+    options.ProverOptions.Add($"BATCH_MODE={batchMode}");
     options.VcsCores = 1;
     options.VcsSplitOnEveryAssert = true;
     options.CreateSolver = (_, _) => new ResourceSolver(perSplit);

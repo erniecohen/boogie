@@ -17,7 +17,7 @@ namespace VC
     List<Counterexample> CounterExamples,
     List<AssertCmd> Asserts,
     IEnumerable<TrackedNodeComponent> CoveredElements,
-    int ResourceCount,
+    long ResourceCount,
     SolverKind? SolverUsed,
     IReadOnlyList<Declaration> DeclarationsAfterPruning
   ) {

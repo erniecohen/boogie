@@ -364,17 +364,17 @@ procedure {:smt_option ""smt.case_split"", 2} Q(x: int)
   /// The tasks ask the pool for a checker in order, and the gates let the checks go in a fixed order,
   /// so that with several cores the same checks run on the same solver processes, in the same order.
   /// </summary>
-  private static async Task<SortedDictionary<string, int>> ResourceCounts(string arguments, int cores)
+  private static async Task<SortedDictionary<string, long>> ResourceCounts(string arguments, int cores)
   {
     var options = Options($"/typeEncoding:a /prune:1 /vcsSplitOnEveryAssert /vcsCores:{cores} {arguments}");
     var gates = new Gates();
     var make = options.CreateSolver;
     options.CreateSolver = (libOptions, solverOptions) =>
       new GatedSolver(make(libOptions, solverOptions), gates, Interlocked.Increment(ref gates.Solvers) - 1);
-    var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+    var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
     using (var engine = ExecutionEngine.CreateWithoutSharedCache(options)) {
       var tasks = await engine.GetVerificationTasks(Parse(options));
-      var runs = new List<Task<(string, int)>>();
+      var runs = new List<Task<(string, long)>>();
       foreach (var task in tasks) {
         var statuses = task.TryRun()!;
         await statuses.FirstAsync().ToTask();
