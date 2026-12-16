@@ -34,7 +34,7 @@ namespace Microsoft.Boogie.SMTLib
   public class SMTLibBatchTheoremProver : SMTLibProcessTheoremProver
   {
     private bool checkSatSent;
-    private int resourceCount;
+    private long resourceCount;
     private Model errorModel;
     private ScopedNamer namer;
 
@@ -294,7 +294,7 @@ namespace Microsoft.Boogie.SMTLib
       }
     }
 
-    public override int GetRCount()
+    public override long GetRCount()
     {
       return resourceCount;
     }

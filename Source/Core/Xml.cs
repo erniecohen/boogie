@@ -112,7 +112,7 @@ namespace Microsoft.Boogie
     }
 
     public void WriteSplit(int splitNum, int iteration, IEnumerable<AssertCmd> asserts, DateTime startTime,
-                           string outcome, TimeSpan elapsed, int? resourceCount)
+                           string outcome, TimeSpan elapsed, long? resourceCount)
     {
       Contract.Requires(splitNum > 0);
       Contract.Requires(outcome != null);

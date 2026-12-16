@@ -133,3 +133,5 @@ pipeline. Text and XML field formats are unchanged; individual batch counts
 remain 32-bit integers. Clients storing `ImplementationRunResult.ResourceCount`
 or `ConditionGeneration.ResourceCount` in 32-bit integers must widen those
 storage locations. See https://github.com/erniecohen/dafny/issues/659.
+
+Per-VC solver resource counts are parsed, retained and reported as signed 64-bit integers, including XML assertion-batch metrics. Small counts retain their existing numeric text. This supports wide resource reporting in erniecohen/dafny issue 118.

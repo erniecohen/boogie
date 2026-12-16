@@ -387,7 +387,7 @@ namespace Microsoft.Boogie
       get { return proverRunTime; }
     }
 
-    public int GetProverResourceCount()
+    public long GetProverResourceCount()
     {
       return thmProver.GetRCount();
     }

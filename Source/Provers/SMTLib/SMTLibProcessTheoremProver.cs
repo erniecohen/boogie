@@ -1531,11 +1531,11 @@ namespace Microsoft.Boogie.SMTLib
       return resp.Split(' ').ToList();
     }
 
-    protected int ParseRCount(SExpr resp)
+    protected long ParseRCount(SExpr resp)
     {
       try
       {
-        return int.Parse(resp[0].Name);
+        return long.Parse(resp[0].Name);
       }
       catch
       {
