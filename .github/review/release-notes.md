@@ -135,3 +135,11 @@ or `ConditionGeneration.ResourceCount` in 32-bit integers must widen those
 storage locations. See https://github.com/erniecohen/dafny/issues/659.
 
 Per-VC solver resource counts are parsed, retained and reported as signed 64-bit integers, including XML assertion-batch metrics. Small counts retain their existing numeric text. This supports wide resource reporting in erniecohen/dafny issue 118.
+
+
+- Fix a soundness bug in lambda lifting. A quantifier or let expression with attributes inside
+  a lambda, for example `{:weight 3}`, could exchange the values of the variables that the lambda
+  captures, so that a false assertion verified; so could a captured variable that is only in a
+  trigger. A weight inside a lambda now also reaches the solver. Programs without such a lambda
+  give the solver the same input as before. See `REVIEW.md` and
+  https://github.com/erniecohen/dafny/issues/796 .

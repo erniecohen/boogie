@@ -689,3 +689,42 @@ invalid assertion and a live `assert false` with a real solver in both modes.
 Changing the task sum back to `int`, narrowing the sequential accumulator or
 truncating output must fail the corresponding tests. External clients must
 adapt to the widened public types before adopting the released packages.
+
+## Lambda lifting: holes in attributes
+
+https://github.com/erniecohen/dafny/issues/796: the default lambda lifting could give a
+lambda's captured variables each other's values, so that a false assertion verified.
+
+The lifting replaces the *holes* of a lambda, its largest subexpressions without bound
+variables, by parameters of a new function.  A first traversal lists the holes and what
+replaces them; a second one takes the next parameter for each hole it meets.  The two
+disagreed, and each hole that only the second one met shifted the parameters after it:
+
+- the attributes of a quantifier and of a let expression were not listed, although the
+  second traversal visits them.  In `(lambda x: int :: (forall w: int :: {:weight 3} ...)
+  && a <= x && x <= b)` the weight took the value of `a`, and `a` that of `b`;
+- a quantifier added its triggers' replacements to its body's list in place.  A variable
+  shares that list with its other occurrences, so in `(forall w: int :: {g(w, c)} p) && p`
+  the second `p` brought `c` along.  This needs no attribute;
+- templates were found by structural equality, which ignores triggers, attributes and the
+  type arguments of a call, so that one node could get another one's replacements.
+
+Now the attributes are listed, in the order of the second traversal; the list is copied;
+and templates are found by node identity.  An attribute argument that mentions a captured
+variable must be lifted like the body, since the generated axiom may not mention it, and
+`{:add_to_pool ...}` passes its arguments to the solver.  A literal argument is no hole: it
+stays as it is written, since `{:weight 3}` needs a literal.  A quantifier or let expression
+whose attributes alone mention a bound variable is no hole either; it used to be moved out
+of the scope of that variable.
+
+The second traversal checks that each hole it meets is the next one listed, and that none
+is left.  A disagreement is now an `InvalidOperationException`, not a wrong axiom.
+
+This is on by default and has no option.  `/freeVarLambdaLifting` does not use this code.
+The input to the solver changes only for a program with a lambda that one of the faults
+applies to.  The attributes of the lambda itself are lifted as before, literals included.
+
+`Test/test2/LambdaLiftingAttributes.bpl` has a verifying procedure and three failing
+assertions for each kind of body, `LambdaLiftingAttributesPrint.bpl` checks the lifted
+calls, an axiom, and the weight that the solver gets, and `CoreTests`' `LambdaLifting`
+covers equal nodes that a client builds, and the check for disagreement.
