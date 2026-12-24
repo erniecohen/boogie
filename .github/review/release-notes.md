@@ -143,3 +143,10 @@ Per-VC solver resource counts are parsed, retained and reported as signed 64-bit
   trigger. A weight inside a lambda now also reaches the solver. Programs without such a lambda
   give the solver the same input as before. See `REVIEW.md` and
   https://github.com/erniecohen/dafny/issues/796 .
+
+- Fix a second soundness bug in lambda lifting. Inside a polymorphic lambda, or a lambda with a
+  polymorphic quantifier, an expression such as `nil(): L A`, whose type arguments mention the
+  bound type variable but which mentions no bound variable, was moved out of the scope of that type
+  variable. Under `/typeEncoding:p` and `/typeEncoding:a` a false assertion could verify. Programs
+  without a type variable bound by a lambda or inside one give the solver the same input as
+  before. See `REVIEW.md` and https://github.com/erniecohen/dafny/issues/797 .

@@ -12,3 +12,5 @@ Test/commandline/ResourceCounts.bpl
 Test/test2/LambdaLiftingAttributes.bpl
 Test/test2/LambdaLiftingAttributesPrint.bpl
 Source/UnitTests/CoreTests/LambdaLifting.cs
+Test/test2/LambdaLiftingTypeVariables.bpl
+Test/test2/LambdaLiftingTypeVariablesPrint.bpl
