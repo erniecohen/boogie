@@ -713,7 +713,8 @@ Now the attributes are listed, in the order of the second traversal; the list is
 and templates are found by node identity.  An attribute argument that mentions a captured
 variable must be lifted like the body, since the generated axiom may not mention it, and
 `{:add_to_pool ...}` passes its arguments to the solver.  A literal argument is no hole: it
-stays as it is written, since `{:weight 3}` needs a literal.  A quantifier or let expression
+stays as it is written, since `{:weight 3}` needs a literal.  That depends on its place and
+not on the node, which can also occur in the body, where it is a hole.  A quantifier or let expression
 whose attributes alone mention a bound variable is no hole either; it used to be moved out
 of the scope of that variable.
 
@@ -727,4 +728,4 @@ applies to.  The attributes of the lambda itself are lifted as before, literals 
 `Test/test2/LambdaLiftingAttributes.bpl` has a verifying procedure and three failing
 assertions for each kind of body, `LambdaLiftingAttributesPrint.bpl` checks the lifted
 calls, an axiom, and the weight that the solver gets, and `CoreTests`' `LambdaLifting`
-covers equal nodes that a client builds, and the check for disagreement.
+covers equal nodes and shared nodes that a client builds, and the check for disagreement.
