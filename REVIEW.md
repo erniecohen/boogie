@@ -729,3 +729,30 @@ applies to.  The attributes of the lambda itself are lifted as before, literals 
 assertions for each kind of body, `LambdaLiftingAttributesPrint.bpl` checks the lifted
 calls, an axiom, and the weight that the solver gets, and `CoreTests`' `LambdaLifting`
 covers equal nodes and shared nodes that a client builds, and the check for disagreement.
+
+## Lambda lifting: bound type variables
+
+https://github.com/erniecohen/dafny/issues/797: a hole was a subexpression without bound
+variables, but it could still mention a type variable that the lambda, or a quantifier in it,
+binds.  The type arguments of `nil(): L A` are not determined by its arguments, so in
+`(lambda<A> x: A :: len(nil(): L A) == a)` the call was lifted out of the scope of `A`.  Under
+`/typeEncoding:p` and `/typeEncoding:a` the type argument that the solver got there had nothing to
+do with the lambda's, and a false assertion could verify.  `/typeEncoding:m` instantiates the
+program first and was right.
+
+Now a function call or a map select or store is no hole if its type arguments mention a type
+variable of the lambda or of a quantifier in it.  A quantifier is no hole if the type of one of
+its variables mentions a type variable that is bound around it, which matters if its body does
+not mention the variable.  Nothing else needs a check: a coercion has the type of its argument, a
+let expression's variables have the types of its right-hand sides, and a nested lambda has become
+a call whose type arguments include its free type variables.
+
+This is on by default and has no option.  `/freeVarLambdaLifting` does not use this code.  The
+input to the solver changes only for a lambda with a type variable bound by it or in it.  Such a
+quantifier can also be split where it was lifted as a whole before, if its body's type arguments
+mention its own type variable, just as for a bound variable; that is only another choice of holes.
+
+`Test/test2/LambdaLiftingTypeVariables.bpl` has a verifying procedure and four failing
+assertions, one of them `assert false`, for each of 12 kinds of expression, in all three
+encodings.  `LambdaLiftingTypeVariablesPrint.bpl` checks what is lifted, also where the type
+variable is bound outside of the lambda, and the expression must still be lifted.
