@@ -17,4 +17,8 @@
     <EmbeddedResource Include="set_size.bpl" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CoreTests" />
+  </ItemGroup>
+
 </Project>
