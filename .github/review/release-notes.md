@@ -158,3 +158,8 @@ Per-VC solver resource counts are parsed, retained and reported as signed 64-bit
   Checks that start within their time limit give the solver the same input as before. See
   `REVIEW.md`, https://github.com/erniecohen/dafny/issues/805 and
   https://github.com/boogie-org/boogie/issues/1238 .
+
+- Fix two crashes when a verification engine is disposed. A task that was still running could fail
+  with a `ThreadInterruptedException`, for example while it waited for a lock, and disposing could
+  fail with a `NullReferenceException`. A running task now goes on to its end. See `REVIEW.md` and
+  https://github.com/erniecohen/dafny/issues/881 .

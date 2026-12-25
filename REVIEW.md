@@ -791,3 +791,36 @@ so that a check that starts after all would show up as verified, and covers both
 `Test/commandline/SlowSolverStart.bpl` runs a solver that takes 4 seconds to start: a check with
 a limit of 1 second times out, and after it a false assertion is reported and a true one
 verified.  With the usual solver the program has only the error.
+
+## Disposing a scheduler with a running task
+
+https://github.com/erniecohen/dafny/issues/881: `CustomStackSizePoolTaskScheduler.Dispose`
+interrupted each of its threads, also one that was running a task.  If that task was waiting, for
+example for a contended lock, or came to wait later, it failed with a
+`ThreadInterruptedException`.  Dispose also emptied the queue of waiting threads without its lock.
+If a thread started to wait at that moment, Dispose could throw a `NullReferenceException`.
+
+This is a port of upstream pull request 1174, by Fabio Madge, without changes; it needed no other
+upstream change.  The threads wait in `BlockingCollection.Take`, and Dispose cancels that wait and
+nothing else.  Handing a task to a waiting thread no longer needs a thread pool thread either.
+`AsyncQueue.Items` and `AsyncQueue.CancelWaitsAndClear` had no other user and are gone.
+
+What Dispose does to each kind of task:
+
+- A running task goes on to its end, and then its thread ends.  A task that never ends keeps its
+  thread, where the interrupt could have ended it.  The threads are background threads, so they
+  do not keep the process alive.
+- A task that is still queued, or that is queued later, never runs and is not cancelled, so waiting
+  for it does not end.  This is as before: the old code cancelled the waits of its own threads, not
+  the queued tasks.  It includes the continuations of an async method that runs on the scheduler.
+  A task that was started with a cancellation token still ends when that token is cancelled.
+
+So an engine that owns its scheduler must be disposed only after its verification has ended or
+been cancelled and awaited.  Boogie's own uses do that.  Dafny's language server and its
+command-line verification share one scheduler that they never dispose, and cancel through tokens.
+Its test generator does dispose an engine whose verification reached the generator's own time
+limit, but it does not wait for that verification again.
+
+`SchedulerDisposeTest` covers a task that waits for a contended lock when its scheduler is
+disposed, idle threads, queued tasks, and the threads of 100 engines.  The tests that came with the
+port are in `ExecutionEngineTest`.

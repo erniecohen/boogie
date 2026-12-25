@@ -16,3 +16,4 @@ Test/test2/LambdaLiftingTypeVariables.bpl
 Test/test2/LambdaLiftingTypeVariablesPrint.bpl
 Source/UnitTests/ExecutionEngineTests/SlowSolverStartTest.cs
 Test/commandline/SlowSolverStart.bpl
+Source/UnitTests/ExecutionEngineTests/SchedulerDisposeTest.cs
