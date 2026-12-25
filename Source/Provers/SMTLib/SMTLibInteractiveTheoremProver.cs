@@ -974,19 +974,35 @@ namespace Microsoft.Boogie.SMTLib
       }
     }
 
+    private readonly object processLock = new();
+    private bool closed;
+
     protected void SetupProcess()
     {
-      Process?.Close();
-      Process = libOptions.CreateSolver(libOptions, options);
+      lock (processLock)
+      {
+        // Closing the prover ends the solver, which a Reset that is still waiting for it takes for
+        // a crash.  Nothing would close a solver started now.
+        if (closed)
+        {
+          throw new ProverDiedException();
+        }
+        Process?.Close();
+        Process = libOptions.CreateSolver(libOptions, options);
 
-      Process.ErrorHandler += HandleProverError;
+        Process.ErrorHandler += HandleProverError;
+      }
     }
 
     public override void Close()
     {
       base.Close();
-      Process?.Close();
-      Process = null;
+      lock (processLock)
+      {
+        closed = true;
+        Process?.Close();
+        Process = null;
+      }
       CloseLogFile();
     }
   }

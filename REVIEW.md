@@ -756,3 +756,38 @@ mention its own type variable, just as for a bound variable; that is only anothe
 assertions, one of them `assert false`, for each of 12 kinds of expression, in all three
 encodings.  `LambdaLiftingTypeVariablesPrint.bpl` checks what is lifted, also where the type
 variable is bound outside of the lambda, and the expression must still be lifted.
+
+## A solver that is slow to accept a check
+
+https://github.com/erniecohen/dafny/issues/805 and
+https://github.com/boogie-org/boogie/issues/1238: before each check Boogie resets the solver and
+waits for its answer.  Under a time limit `SplitAndVerifyWorker` and `VerificationTask` waited for
+that no longer than the limit, and then let the `TimeoutException` escape, which ended Boogie.
+The wait that they gave up on went on, though: when the solver answered, it sent the check on a
+checker that was back in the pool and could be running another one.  A cancelled verification
+left the same wait behind.
+
+Now `Checker.WaitForStart` waits for both.  If the time limit is reached first:
+
+- the outcome of the check is a timeout, reported as any other, with a resource count of 0;
+- the check never starts, whenever the solver answers;
+- the checker returns to the pool only when the generation of the VC and the reset have ended and
+  the solver answers, so the next check gets a solver that has started.  This has the bound
+  of `/solverIdleTimeout`, after which the solver is closed and its slot in the pool released.  A
+  solver that never answers therefore holds its slot for 300 seconds by default, as after a check
+  that has run;
+- if the reset fails after all, the checker is retired.
+
+A cancelled check never starts either, and its checker returns to the pool in the same way.  A
+prover that was closed no longer starts a new solver, which a reset did when it took the end of
+the closed solver for a crash.  A checker that dies after its pool is disposed now closes its
+solver, where releasing the slot threw first.
+
+This is on by default and has no option.  A check that starts within its time limit gets the same
+commands as before.  In batch mode the solver starts within the check, so nothing changes there.
+
+`SlowSolverStartTest` holds back the answer of a fake solver that answers `unsat` to every check,
+so that a check that starts after all would show up as verified, and covers both pipelines.
+`Test/commandline/SlowSolverStart.bpl` runs a solver that takes 4 seconds to start: a check with
+a limit of 1 second times out, and after it a false assertion is reported and a true one
+verified.  With the usual solver the program has only the error.

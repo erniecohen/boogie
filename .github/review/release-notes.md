@@ -150,3 +150,11 @@ Per-VC solver resource counts are parsed, retained and reported as signed 64-bit
   variable. Under `/typeEncoding:p` and `/typeEncoding:a` a false assertion could verify. Programs
   without a type variable bound by a lambda or inside one give the solver the same input as
   before. See `REVIEW.md` and https://github.com/erniecohen/dafny/issues/797 .
+
+- Fix a crash under a time limit. If the solver took longer than the limit to accept a check, for
+  example because it was slow to start, Boogie ended with an unhandled `TimeoutException`. The
+  check now times out like any other, and the solver is used again once it answers. A check that was
+  given up on or cancelled while it waited for the solver can no longer reach the solver later.
+  Checks that start within their time limit give the solver the same input as before. See
+  `REVIEW.md`, https://github.com/erniecohen/dafny/issues/805 and
+  https://github.com/boogie-org/boogie/issues/1238 .

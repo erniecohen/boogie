@@ -368,7 +368,14 @@ namespace VC
         Returned(checker, null);
         return;
       }
-      checkersSemaphore.Release();
+      lock (availableCheckers)
+      {
+        // The caller still has to close the checker, so this must not throw after Dispose.
+        if (!disposed)
+        {
+          checkersSemaphore.Release();
+        }
+      }
     }
   }
 }
