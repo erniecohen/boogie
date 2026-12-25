@@ -32,7 +32,7 @@ public class IdleHandshakeTest {
   }
 
   // WaitAsync's real timer is replaced with a manually advanced, one-shot clock.
-  private sealed class Clock : TimeProvider {
+  internal sealed class Clock : TimeProvider {
     private Timer timer;
     public TimeSpan Now;
     public TimeSpan Deadline => timer.Deadline;

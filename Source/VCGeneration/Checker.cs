@@ -58,7 +58,112 @@ namespace Microsoft.Boogie
     {
       Contract.Requires(IsIdle);
 
+      lock (this)
+      {
+        startState = StartState.Pending;
+        checkStart = Task.CompletedTask;
+      }
       status = CheckerStatus.Ready;
+    }
+
+    private enum StartState
+    {
+      Pending, // BeginCheck has not handed the check to the prover yet
+      Started, // ProverTask is, or is about to be, the check
+      Abandoned // given up on while pending: the check never starts
+    }
+
+    // Both guarded by the lock on this.
+    private StartState startState;
+    // What WaitForStart was given: the task that generates the current check's VC and calls BeginCheck.
+    private Task checkStart = Task.CompletedTask;
+
+    /// <summary>
+    /// Waits for <paramref name="start"/>, which calls <see cref="BeginCheck"/> on this checker, for
+    /// at most <paramref name="timeout"/> seconds (0: no limit).  If the check has not started by
+    /// then, because the solver is slow to answer or the VC takes long to generate, the check is
+    /// given up on: it never starts, <see cref="ProverTask"/> is completed, and its outcome is
+    /// <see cref="SolverOutcome.TimeOut"/>.  <paramref name="start"/> may go on using the checker
+    /// until <see cref="GoBackToIdle()"/> has completed.
+    /// See https://github.com/boogie-org/boogie/issues/1238.
+    /// </summary>
+    public Task WaitForStart(Task start, uint timeout, CancellationToken cancellationToken) =>
+      WaitForStart(start, timeout, TimeProvider.System, cancellationToken);
+
+    internal async Task WaitForStart(Task start, uint timeout, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+      lock (this)
+      {
+        checkStart = start;
+      }
+      if (timeout == 0)
+      {
+        await start;
+        return;
+      }
+
+      var waited = Stopwatch.StartNew();
+      try
+      {
+        await start.WaitAsync(TimeSpan.FromSeconds(timeout), timeProvider, cancellationToken);
+        return;
+      }
+      catch (TimeoutException)
+      {
+        lock (this)
+        {
+          if (TryAbandonStart())
+          {
+            outcome = SolverOutcome.TimeOut;
+            outputExn = null;
+            hasOutput = true;
+            proverRunTime = waited.Elapsed;
+            ProverStart = DateTime.UtcNow - proverRunTime;
+            ProverTask = Task.CompletedTask;
+            return;
+          }
+        }
+      }
+
+      // The check started, or its start failed, just as the time ran out.  A check that started has
+      // the solver's own time limit.
+      await start.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Keeps a check that has not started from starting.  Returns false if it has started, or if
+    /// its start has ended.
+    /// </summary>
+    private bool TryAbandonStart()
+    {
+      lock (this)
+      {
+        if (startState == StartState.Pending && !checkStart.IsCompleted)
+        {
+          startState = StartState.Abandoned;
+        }
+        return startState == StartState.Abandoned;
+      }
+    }
+
+    /// <summary>
+    /// Waits until nothing uses the prover any more and it answers.  Returns false if it can't be
+    /// used again.
+    /// </summary>
+    private async Task<bool> DrainProver()
+    {
+      // The start of a timed out or cancelled check may still be using the prover and its context.
+      // WhenAny does not throw if the start failed: a failure is for whoever waited for it.
+      await Task.WhenAny(checkStart);
+      lock (this)
+      {
+        if (startState == StartState.Abandoned && checkStart.IsFaulted)
+        {
+          return false;
+        }
+      }
+      await thmProver.GoBackToIdle();
+      return true;
     }
 
     public Task GoBackToIdle() => GoBackToIdle(TimeProvider.System);
@@ -71,6 +176,7 @@ namespace Microsoft.Boogie
       {
         returningToIdle = true;
         status = CheckerStatus.Idle;
+        TryAbandonStart();
       }
       try {
         // This is a hang safeguard, not a scheduling deadline. A healthy solver may
@@ -78,7 +184,12 @@ namespace Microsoft.Boogie
         var timeout = Options.LegacySolverIdleTimeout
           ? TimeSpan.FromMilliseconds(100)
           : TimeSpan.FromSeconds(Options.SolverIdleTimeout);
-        await thmProver.GoBackToIdle().WaitAsync(timeout, timeProvider);
+        if (!await DrainProver().WaitAsync(timeout, timeProvider))
+        {
+          Pool.CheckerDied(this);
+          Close();
+          return;
+        }
         lock (this)
         {
           if (pendingRelease != null && ReferenceEquals(Program, pendingRelease))
@@ -389,6 +500,14 @@ namespace Microsoft.Boogie
 
     public long GetProverResourceCount()
     {
+      lock (this)
+      {
+        // The prover still has the count of an earlier check.
+        if (startState == StartState.Abandoned)
+        {
+          return 0;
+        }
+      }
       return thmProver.GetRCount();
     }
 
@@ -449,12 +568,27 @@ namespace Microsoft.Boogie
       Contract.Requires(handler != null);
       Contract.Requires(IsReady);
 
-      status = CheckerStatus.Busy;
-      hasOutput = false;
-      outputExn = null;
-      this.handler = handler;
+      lock (this)
+      {
+        if (startState == StartState.Abandoned)
+        {
+          return;
+        }
+        status = CheckerStatus.Busy;
+        hasOutput = false;
+        outputExn = null;
+        this.handler = handler;
+      }
 
       await thmProver.Reset(gen);
+      lock (this)
+      {
+        if (startState == StartState.Abandoned)
+        {
+          return;
+        }
+        startState = StartState.Started;
+      }
       SetTimeout(timeout);
       SetRlimit(rlimit);
 
