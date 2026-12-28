@@ -856,3 +856,27 @@ negated comparisons of other types are printed too, so it could move proof costs
 program with floats can therefore still verify a false assertion about NaN.
 
 The ported tests are listed in `.github/review/regressions`.
+
+## The `where` clauses of a call's results
+
+https://github.com/erniecohen/dafny/issues/1082: a call's desugaring is a `StateCmd` whose locals
+include a temporary for each out-parameter, with the out-parameter's `where` clause.  Passification
+assumed the clauses of a `StateCmd`'s locals before its commands.  That was wrong in two ways:
+
+- The commands check the callee's precondition.  With `returns (r: int where false)`, any
+  precondition verified.
+- The clause was not rewritten to the current incarnations, so for a global variable it spoke of the
+  value at entry to the implementation.  With `returns (r: int where g > 0)`, a call that modifies
+  `g` proved `old(g) > 0`.
+
+The assumption is gone.  The `havoc` that gives the temporaries and the modified globals their new
+values follows the checks and assumes the clauses, so they still hold after the call, also when the
+clauses of several out-parameters mention each other.  Only the desugaring of a call creates a
+`StateCmd` with locals, so nothing else used the assumption.  The change removes assumptions and adds
+none, so no program can verify that did not before, except where the solver is luckier.
+
+Not changed: the inliner gives an inlined procedure's locals, with their `where` clauses, to the
+caller, where they are assumed at entry and not only at the inlined call.  `DesugarCalls`, which
+nothing in this repository calls, also moves a call's temporaries to the implementation's locals.
+
+`Test/test2/CallWhere.bpl` covers both faults, and what must still hold after the call.

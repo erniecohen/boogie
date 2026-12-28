@@ -176,3 +176,9 @@ Per-VC solver resource counts are parsed, retained and reported as signed 64-bit
 - Fix a soundness bug with `{:builtin}` functions. One whose string is a name that Boogie gives to
   a symbol of its own, such as a bound variable, became that symbol. Boogie now picks another name
   for its symbol, or reports an error where it cannot.
+
+- Fix a soundness bug in calls. The `where` clause of a call's out-parameter was assumed before the
+  call's precondition was checked, and about the state at entry to the implementation. A call to a
+  procedure with an unsatisfiable `where` clause, which Dafny emits for a result of an empty type,
+  proved its own precondition. A proof that relied on the early assumption can now fail. See
+  `REVIEW.md` and https://github.com/erniecohen/dafny/issues/1082 .

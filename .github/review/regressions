@@ -26,3 +26,4 @@ Test/prover/BuiltinNameReservedPerQuery.bpl
 Test/prover/BuiltinNamesNotCaptured.bpl
 Test/prover/BuiltinRenamesBoxing.bpl
 Test/prover/BuiltinRenamesIncarnation.bpl
+Test/test2/CallWhere.bpl
