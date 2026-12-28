@@ -17,3 +17,12 @@ Test/test2/LambdaLiftingTypeVariablesPrint.bpl
 Source/UnitTests/ExecutionEngineTests/SlowSolverStartTest.cs
 Test/commandline/SlowSolverStart.bpl
 Source/UnitTests/ExecutionEngineTests/SchedulerDisposeTest.cs
+Test/aitest0/ArithmeticBounds.bpl
+Test/aitest0/PowerBounds.bpl
+Test/test2/RealPow.bpl
+Test/test2/RealPowAxiom.bpl
+Test/prover/BuiltinFixedName.bpl
+Test/prover/BuiltinNameReservedPerQuery.bpl
+Test/prover/BuiltinNamesNotCaptured.bpl
+Test/prover/BuiltinRenamesBoxing.bpl
+Test/prover/BuiltinRenamesIncarnation.bpl

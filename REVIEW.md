@@ -824,3 +824,35 @@ limit, but it does not wait for that verification again.
 `SchedulerDisposeTest` covers a task that waits for a contended lock when its scheduler is
 disposed, idle threads, queued tasks, and the threads of 100 engines.  The tests that came with the
 port are in `ExecutionEngineTest`.
+
+## Interval rules, `real_pow` and the names of builtins
+
+https://github.com/erniecohen/dafny/issues/1070: three ports of upstream pull requests by Fabio
+Madge, 1159, 1166 and 1177.
+
+**Interval rules (1159).**  Four rules of `IntervalDomain.cs` inferred bounds that need not hold.
+For `x * y` with two negative lower bounds, the product of those bounds was taken as an upper
+bound, which ignores large positive values.  The rules for `div`, `mod` and `/` accepted a divisor
+that may be 0, whose result is unspecified.  Inferred facts are assumed at loop heads, so a false
+assertion after any loop could verify.  Dafny turns this inference on by default, and a Dafny
+program over reals proved `false` without any option.  The change only removes or guards rules: it
+asserts no new fact.  A proof that used such a bound can now fail, and its loop needs an invariant.
+
+**`**` (1166).**  `**` becomes `real_pow`, which only the background of the polymorphic encodings
+declared, so a program with `**` under the monomorphic encoding crashed the solver.  Every encoding
+now declares it once; it stays uninterpreted.  The interval rule for `**` took its bounds from the
+exponent and is gone.  In the port, the declarations of `UOrdering2` and `UOrdering3` stay where
+this line has them, with the polymorphic encodings.
+
+**Builtins (1177).**  Boogie prints an application of a `{:builtin}` function as the attribute's
+string, and nothing kept its own symbols from having that name: with `{:builtin "y"} c()`,
+`forall y: int :: c() == y` was sent as `y == y`.  The namer now skips the names that the query's
+builtins claim, and a builtin that names a symbol which Boogie cannot rename is an error.  The
+names are cleared when a prover's context is reset.  Under `/cacheBackground` a restarted context
+is not reset and keeps them, which is right because its declarations are the same.
+
+Upstream's 1156, about negated float comparisons at NaN, is not included.  It changes how
+negated comparisons of other types are printed too, so it could move proof costs.  A Boogie
+program with floats can therefore still verify a false assertion about NaN.
+
+The ported tests are listed in `.github/review/regressions`.
