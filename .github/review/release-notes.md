@@ -163,3 +163,16 @@ Per-VC solver resource counts are parsed, retained and reported as signed 64-bit
   with a `ThreadInterruptedException`, for example while it waited for a lock, and disposing could
   fail with a `NullReferenceException`. A running task now goes on to its end. See `REVIEW.md` and
   https://github.com/erniecohen/dafny/issues/881 .
+
+- Fix a soundness bug in the interval inference (`/infer:j`), which Dafny turns on by default. For
+  `x * y` with two negative lower bounds it took the product of those bounds as an upper bound, and
+  the rules for `div`, `mod` and `/` allowed a divisor of 0. A Dafny program over reals could prove
+  `false`. A proof that relied on such a bound now needs it stated. See `REVIEW.md` and
+  https://github.com/erniecohen/dafny/issues/1070 .
+
+- Fix a crash on programs that use `**` under the default type encoding, and drop a wrong interval
+  rule for `**`. Every query now declares `real_pow`, and models show it.
+
+- Fix a soundness bug with `{:builtin}` functions. One whose string is a name that Boogie gives to
+  a symbol of its own, such as a bound variable, became that symbol. Boogie now picks another name
+  for its symbol, or reports an error where it cannot.
